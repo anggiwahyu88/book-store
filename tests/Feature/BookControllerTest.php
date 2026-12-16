@@ -58,10 +58,12 @@ class BookControllerTest extends TestCase
 
     public function test_tc01_home_menampilkan_semua_buku(): void
     {
+        \Illuminate\Support\Facades\DB::table('books')->delete();
+
         $this->book($this->publisher());
         $this->book($this->publisher());
 
-        $this->get(self::HOME)->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get(self::HOME)->assertOk()->assertInertia(fn(Assert $page) => $page
             ->component('Home')
             ->has('books', 2)
             ->has('books.0.publisher'));
@@ -69,7 +71,9 @@ class BookControllerTest extends TestCase
 
     public function test_tc02_home_tanpa_buku(): void
     {
-        $this->get(self::HOME)->assertOk()->assertInertia(fn (Assert $page) => $page
+        \Illuminate\Support\Facades\DB::table('books')->delete();
+
+        $this->get(self::HOME)->assertOk()->assertInertia(fn(Assert $page) => $page
             ->component('Home')
             ->has('books', 0));
     }
@@ -78,7 +82,7 @@ class BookControllerTest extends TestCase
     {
         $this->loginPublisher();
 
-        $this->get(self::UPLOAD)->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get(self::UPLOAD)->assertOk()->assertInertia(fn(Assert $page) => $page
             ->component('BookUpload'));
     }
 
@@ -88,7 +92,7 @@ class BookControllerTest extends TestCase
         $milikSendiri = $this->book($publisher);
         $this->book($this->publisher());
 
-        $this->get(self::LIST)->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get(self::LIST)->assertOk()->assertInertia(fn(Assert $page) => $page
             ->component('Book')
             ->has('books', 1)
             ->where('books.0.id', $milikSendiri->id));
@@ -98,7 +102,7 @@ class BookControllerTest extends TestCase
     {
         $this->loginPublisher();
 
-        $this->get(self::LIST)->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get(self::LIST)->assertOk()->assertInertia(fn(Assert $page) => $page
             ->component('Book')
             ->has('books', 0));
     }
@@ -144,12 +148,19 @@ class BookControllerTest extends TestCase
 
         $this->assertNull(Book::find($book->id));
     }
-
     public function test_tc10_hapus_buku_sudah_dibeli(): void
     {
         $book = $this->book($this->loginPublisher());
-        // SESUAIKAN: tambahkan kolom wajib tabel transactions
-        Transaction::forceCreate(['book_id' => $book->id]);
+
+        $memberId = \Illuminate\Support\Facades\DB::table('members')->insertGetId([
+            'name' => 'Member Uji',
+            'email' => uniqid() . '@test.com',
+            'password' => bcrypt('password'),
+        ]);
+        \Illuminate\Support\Facades\DB::table('transaction')->insert([
+            'member_id' => $memberId,
+            'book_id' => $book->id,
+        ]);
 
         $this->post(self::DELETE, ['id' => $book->id])->assertSessionHasErrors([
             'book' => 'Tidak dapat dihapus, Sudah ada yang membeli',
@@ -169,7 +180,7 @@ class BookControllerTest extends TestCase
     {
         $book = $this->book($this->loginPublisher());
 
-        $this->get(self::EDIT . $book->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get(self::EDIT . $book->id)->assertOk()->assertInertia(fn(Assert $page) => $page
             ->component('BookUpdate')
             ->where('book.id', $book->id));
     }

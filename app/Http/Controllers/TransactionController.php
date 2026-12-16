@@ -6,16 +6,42 @@ use App\Models\Book;
 use Illuminate\Http\Request;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class TransactionController extends Controller
 {
-    function koleksi()
+   function koleksi()
     {
-        $transactions= Transaction::with('book.publisher')->where('member_id',  Auth::guard('member')->user()->id)->get();
-        return Inertia::render('Koleksi',[
-            'transactions'=>$transactions
+        $transactions = Transaction::with('book.publisher')
+            ->where('member_id', Auth::guard('member')->id())
+            ->get();
+
+        return Inertia::render('Koleksi', [
+            'transactions' => $transactions,
         ]);
+    }
+
+    function transactionSuccses(Request $request)
+    {
+        $memberId = Auth::guard('member')->id();
+
+        $data = $request->validate([
+            'id_book' => [
+                'required',
+                'exists:books,id',
+                Rule::unique('transaction', 'book_id')->where('member_id', $memberId),
+            ],
+            'order_id' => 'required|integer|unique:transaction,id',
+        ]);
+
+        Transaction::create([
+            'member_id' => $memberId,
+            'book_id' => $data['id_book'],
+            'id' => $data['order_id'],
+        ]);
+
+        return response()->json(['succses' => true]);
     }
     function getSnapToken(Request $request)
     {
@@ -37,19 +63,6 @@ class TransactionController extends Controller
         // $snapToken = \Midtrans\Snap::getSnapToken($params);
         return response()->json([
             'token' => "snapToken",
-        ]);
-    }
-    function transactionSuccses(Request $request)
-    {
-        $id_book =  $request->id_book;
-        $order_id =  $request->order_id;
-        Transaction::create([
-            "member_id" => Auth::guard('member')->user()->id,
-            "book_id" => $id_book,
-            "id" => $order_id,
-        ]);
-        return response()->json([
-            'succses' => true,
         ]);
     }
 }

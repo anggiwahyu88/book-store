@@ -13,57 +13,72 @@ class BookController extends Controller
 {
     public function index()
     {
-        $books = Book::with('publisher')->get();
-
-        return Inertia::render('Home', [
-            'books' => $books
-        ]);
+        return Inertia::render('Home', ['books' => Book::with('publisher')->get()]);
     }
+
     public function upload()
     {
         return Inertia::render('BookUpload');
     }
+
     public function show()
     {
-        $books = Book::with('publisher')->where('publisher_id', Auth::guard('publisher')->user()->id)->get();
-        return Inertia::render('Book', [
-            'books' => $books
-        ]);
+        $books = Book::with('publisher')
+            ->where('publisher_id', Auth::guard('publisher')->id())
+            ->get();
+
+        return Inertia::render('Book', ['books' => $books]);
     }
+
     public function create(Request $request)
     {
-        $request->merge([
-            'publisher_id' => Auth::guard('publisher')->user()->id,
-            'published_date' => Carbon::today()
+        $request->validate([
+            'title' => 'required|string|max:255',
+            'price' => 'required|numeric|min:0',
         ]);
-        Book::create($request->all());
+
+        $data = $request->all();
+        $data['publisher_id'] = Auth::guard('publisher')->id();
+        $data['published_date'] = Carbon::today();
+
+        Book::create($data);
+
         return redirect('/book');
     }
+
     public function delete(Request $request)
     {
-        $count = Transaction::where('book_id', $request->id)->count();
-        if ($count > 0) {
+        $book = $this->ownBook($request->id);
+
+        if (Transaction::where('book_id', $book->id)->exists()) {
             return back()->withErrors([
                 'book' => 'Tidak dapat dihapus, Sudah ada yang membeli',
             ]);
         }
-        $book = Book::findOrFail($request->id);
 
         $book->delete();
+
         return redirect('/book');
     }
-    public function update(Request $request, $id)
+
+    public function update($id)
     {
-        $book = Book::where('id', $id)->first();
-        return Inertia::render('BookUpdate', [
-            "book" => $book
-        ]);
+        return Inertia::render('BookUpdate', ['book' => $this->ownBook($id)]);
     }
+
     public function updateAction(Request $request, $id)
     {
-        $book = Book::where('id', $id)->first();
-        $book->update($request->all());
+        $this->ownBook($id)->update($request->except(['publisher_id', 'published_date']));
+
         return redirect('/book');
- 
+    }
+
+    private function ownBook($id): Book
+    {
+        $book = Book::findOrFail($id);
+
+        abort_if($book->publisher_id != Auth::guard('publisher')->id(), 403);
+
+        return $book;
     }
 }

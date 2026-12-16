@@ -14,19 +14,22 @@ Route::controller(AuthController::class)->group(function () {
     Route::post('/register', 'registerAction');
     Route::post('/logout', 'logout');
 });
+Route::get('/', [BookController::class, 'index']);
 
-Route::controller(BookController::class)->group(function () {
-    Route::get('/', 'index');
-    Route::get('/book', 'show');
-    Route::post('/book', 'create');
-    Route::get('/book/upload', 'upload');
-    Route::post('/book/delete', 'delete');
-    Route::get('/book/{id}', 'update');
-    Route::post('/book/{id}', 'updateAction');
-});
+Route::middleware('auth:publisher')
+    ->controller(BookController::class)
+    ->group(function () {
+        Route::get('/book', 'show');
+        Route::post('/book', 'create');
+        Route::post('/book/delete', 'delete');
+        Route::get('/book/upload', 'upload');
+        Route::get('/book/{id}', 'update');
+        Route::post('/book/{id}', 'updateAction');
+    });
 
-Route::controller(TransactionController::class)->group(function () {
-    Route::get('/koleksi', 'koleksi');
-    Route::post('/transaction/succses', 'transactionSuccses');
-});
-
+Route::middleware('auth:member')
+    ->controller(TransactionController::class)
+    ->group(function () {
+        Route::get('/koleksi', 'koleksi');
+        Route::post('/transaction/succses', 'transactionSuccses');
+    });
