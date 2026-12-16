@@ -27,7 +27,6 @@ Route::controller(BookController::class)->group(function () {
 
 Route::controller(TransactionController::class)->group(function () {
     Route::get('/koleksi', 'koleksi');
-    Route::post('/transaction/pay', 'getSnapToken');
     Route::post('/transaction/succses', 'transactionSuccses');
 });
 
