@@ -2,12 +2,12 @@ name: Laravel CI Test
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "develop" ]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "develop" ]
 
 jobs:
-  laravel-tests:
+  test:
     runs-on: ubuntu-latest
 
     services:
@@ -23,6 +23,17 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
+
+    env:
+      APP_URL: http://127.0.0.1:8000
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: book_store_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      SESSION_DRIVER: file
+      CACHE_STORE: file
 
     steps:
       - name: Checkout Repository
@@ -53,17 +64,31 @@ jobs:
           npm ci
           npm run build
 
-      - name: Run Migrations & Feature Tests
+      - name: Run Migrations
+        run: php artisan migrate --force
+
+      - name: Unit Tests
         env:
           APP_ENV: testing
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: book_store_test
-          DB_USERNAME: root
-          DB_PASSWORD: root
-          SESSION_DRIVER: array
-          CACHE_STORE: array
+        run: php artisan test --testsuite=Unit
+
+      - name: Integration Tests
+        env:
+          APP_ENV: testing
+        run: php artisan test --testsuite=Feature
+
+      - name: Install Playwright Browser
+        run: npx playwright install --with-deps chromium
+
+      - name: End to End Tests
         run: |
-          php artisan migrate --force
-          php artisan test
+          php artisan migrate:fresh --seed --force
+          npx playwright test
+
+      - name: Upload Hasil E2E Jika Gagal
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          if-no-files-found: ignore

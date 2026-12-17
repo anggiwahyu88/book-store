@@ -52,7 +52,7 @@ export default function Login() {
                     <p>
                         Belum punya akun, silahkan <Link className="link" href={"/register"}> register</Link>
                     </p>
-                    <button class="btn btn-primary">Submit</button>
+                    <button class="btn btn-primary" type="submit">Submit</button>
 
                 </form>
             </div>
